@@ -64,17 +64,17 @@ const login = async (req, res) => {
   if (!foundUser) {
     return res.status(401).json({ message: "User does not exist" });
   }
-  const checkPassword = await bcrypt.compare(password,foundUser.password);
+  const checkPassword = await bcrypt.compare(password, foundUser.password);
 
-  if(!checkPassword) 
-    return res.status(401).json({message:"Wrong Password"});
+  if (!checkPassword)
+    return res.status(401).json({ message: "Wrong Password" });
 
   const accessToken = jwt.sign(
     {
       UserInfo: { id: foundUser._id },
     },
     process.env.ACCESS_TOKEN_SECRET,
-    { expiresIn: "15m" },
+    { expiresIn: 15 },
   );
 
   const refreshToken = jwt.sign(
@@ -98,4 +98,30 @@ const login = async (req, res) => {
   });
 };
 
-module.exports = { register, login };
+const refresh = (req, res) => {
+  const cookies = req.cookies;
+  if (!cookies?.jwt) return res.status(401).json({ message: "Unautorized" });
+
+  const refreshToken = cookies.jwt;
+  jwt.verify(
+    refreshToken,
+    process.env.REFRESH_TOKEN_SECRET,
+    async (err, decoded) => {
+      if (err) return res.status(403).json({ message: "Forbiden" });
+      const foundUser = await User.findById(decoded.UserInfo.id).exec();
+      if (!foundUser) return res.status(401).json({ message: "Unautorized" });
+
+      const accessToken = jwt.sign(
+        {
+          UserInfo: { id: foundUser._id },
+        },
+        process.env.ACCESS_TOKEN_SECRET,
+        { expiresIn: "15m" },
+      );
+
+      return res.json({ accessToken });
+    },
+  );
+};
+
+module.exports = { register, login, refresh };
